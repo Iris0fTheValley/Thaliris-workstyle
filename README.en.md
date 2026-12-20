@@ -1,6 +1,6 @@
 # Thaliris Workstyle
 
-Optional [correction watcher](automation/README.md) for Codex Desktop. Screen locally, then opt into cross-project decision trials or fixed skill activation.
+Optional [correction watcher](automation/README.md) for Codex Desktop. Screen locally, then opt into cross-project decision trials and reversible trials on real tasks.
 
 [中文](README.md) · [Offline profile editor](https://github.com/Iris0fTheValley/Thaliris-workstyle/releases/latest/download/profile.html) · [Skill only](https://github.com/Iris0fTheValley/Thaliris-workstyle/releases/latest/download/workstyle.zip) · MIT
 

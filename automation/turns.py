@@ -27,9 +27,15 @@ if zstd is not None:
     _ROLLOUT_ERRORS += (zstd.ZstdError,)
 _HEADER = re.compile(
     rb'"type"\s*:\s*"(?:session_meta|task_started|task_complete|turn_aborted|'
-    rb'user_message)"|"role"\s*:\s*"(?:assistant|user)"'
+    rb'user_message|(?:function|custom_tool)_call(?:_output)?)"|"role"\s*:\s*"(?:assistant|user)"'
 )
 _FINAL = re.compile(rb'"phase"\s*:\s*"final_answer"')
+_MARKER = re.compile(r"<!-- workstyle-note:([a-f0-9]{12}) -->[ \t]*")
+_EXIT = re.compile(r"^(?:Exit code:|Process exited with code)\s*(-?\d+)\b", re.M)
+_CALLS = ("function_call", "custom_tool_call")
+_OUTPUTS = tuple(kind + "_output" for kind in _CALLS)
+_OUTPUT_TAGS = (b"workstyle-note:", b"Script failed", b"Exit code:", b"Process exited with code",
+                b"exit_code", b"isError", b'"failed"', b'"error"')
 _INJECTED = re.compile(
     r"^(?:# AGENTS\.md instructions\b|Message Type:\s|"
     r"<(?:environment_context|permissions(?:_instructions)?|turn_aborted|user_action|"
@@ -113,10 +119,11 @@ def _events(path):
     stream = zstd.open(path, "rb") if path.suffix == ".zst" else path.open("rb", buffering=1024 * 1024)
     with stream:
         for line in stream:
-            # Envelopes lead with the event type and message role. Tool outputs
-            # and images can be megabytes long, so keep them out of the decoder.
+            # Skip large images and ordinary successful outputs before decoding.
             match = _HEADER.search(line[:384])
             if not match or (b"assistant" in match[0] and not _FINAL.search(line)):
+                continue
+            if b"_call_output" in match[0] and not any(tag in line for tag in _OUTPUT_TAGS):
                 continue
             try:
                 event = json.loads(line)
@@ -124,6 +131,49 @@ def _events(path):
                 continue
             if isinstance(event, dict) and isinstance(event.get("payload"), dict):
                 yield event
+
+
+def _outcome(payload):
+    """Inspect the tool envelope and any serialized shell result, never the prompt."""
+    if payload.get("status") in ("failed", "error") or payload.get("isError") is True:
+        return 1, []
+    if payload.get("status") not in (None, "completed", "success"):
+        return 0, []
+    output = payload.get("output")
+    parts = output if isinstance(output, list) else [output]
+    loaded = []
+    for part in parts:
+        value = part.get("text") if isinstance(part, dict) else part
+        if not isinstance(value, str):
+            continue
+        if value.startswith("Script failed"):
+            return 1, []
+        if value.startswith("Script running with cell ID"):
+            return 0, []
+        if value.startswith("{") and ("exit_code" in value or "isError" in value):
+            try:
+                shell = json.loads(value)
+            except (ValueError, RecursionError):
+                continue
+            if shell.get("isError") is True:
+                return 1, []
+            if type(shell.get("exit_code")) is not int:
+                continue
+            if shell["exit_code"]:
+                return 1, []
+            value = shell.get("output")
+            if not isinstance(value, str):
+                continue
+        elif (code := _EXIT.search(value[:200])) and int(code[1]):
+            return 1, []
+        if "workstyle-note:" in value:
+            fenced = False
+            for line in value.splitlines():
+                if line.lstrip().startswith(("```", "~~~")):
+                    fenced = not fenced
+                elif not fenced and (match := _MARKER.fullmatch(line)):
+                    loaded.append(match[1])
+    return 0, loaded
 
 
 def _timestamp(value):
@@ -179,6 +229,7 @@ def _thread_turns(path, thread, project, cutoff):
     last_final = ""
     pending = None
     pending_turn = pending_source = None
+    calls = {}
     results = []
     for event in _events(path):
         payload = event["payload"]
@@ -208,6 +259,26 @@ def _thread_turns(path, thread, project, cutoff):
         turn_id = metadata.get("turn_id") or payload.get("turn_id") or active_id
         if turn_id and active_id and turn_id != active_id:
             continue
+        if envelope == "response_item" and kind in _CALLS + _OUTPUTS:
+            cid = payload.get("call_id")
+            if (not pending or pending_turn != turn_id or pending["answer"] or ignore_final
+                    or not isinstance(cid, str) or not cid):
+                continue
+            if kind in _CALLS and cid not in calls:
+                pending["actions"] += 1
+                # A command that contains the marker itself can just echo it back.
+                args = payload.get("arguments") or payload.get("input") or ""
+                calls[cid] = (kind + "_output", "workstyle-note:" in str(args))
+            elif cid in calls and calls[cid][0] == kind:
+                failed, loaded = _outcome(payload)
+                pending["failures"] += failed
+                if not calls[cid][1]:
+                    for uid in loaded:
+                        if uid not in pending["loaded"]:
+                            pending["loaded"].append(uid)
+                            pending["at_load"][uid] = [pending["actions"],pending["failures"]]
+                calls[cid] = ("", False)
+            continue
         user_text = final = ""
         if envelope == "response_item" and kind == "message":
             if payload.get("role") == "user":
@@ -229,11 +300,15 @@ def _thread_turns(path, thread, project, cutoff):
                     and abs(pending["time"] - stamp) <= 3):
                 continue  # Legacy logs can emit the same prompt in both forms.
             if pending and pending["time"] >= cutoff:
+                if pending["answer"]:
+                    pending["feedback"] = value[:_EXCERPT]
                 results.append(pending)
+            calls.clear()
             raw_id = payload.get("id") or (turn_id, event.get("timestamp"), value)
             pending = {"id": _hash(f"{thread}\0{raw_id}"), "project": project,
                        "thread": hashed_thread, "text": value[:_EXCERPT], "prior": last_final,
-                       "answer": "", "time": stamp}
+                       "answer": "", "time": stamp, "actions": 0, "failures": 0,
+                       "loaded": [], "at_load": {}, "feedback": ""}
             pending_turn, pending_source = turn_id, envelope
             ignore_final = False
         elif user_text and (not pending or pending_turn != turn_id or pending["answer"]):

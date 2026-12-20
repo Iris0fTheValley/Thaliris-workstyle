@@ -42,12 +42,19 @@ def _topic(text):
     return set()
 
 
+STANDING = re.compile(
+    r"(?:以后|今后|长期|始终|默认|每次都|一直都).{0,12}(?:优先|请|使用|用|允许|授权|自行|不要|可以|处理|选择)"
+    r"|记入偏好|写入偏好|记住我|我一般喜欢|专门给.{0,12}用的|长期授权"
+    r"|\b(?:from now on|in future|by default|standing permission|always prefer|remember my)\b", re.I)
+
+
 def detect(turns):
     """Group independent corrections within a project. A full redo can stand alone."""
     seen, ids, groups = set(), set(), []
     for turn in turns:
         text = unicodedata.normalize("NFKC", turn["text"]).casefold().strip().replace("’", "'")
-        if not turn["prior"].strip() or len(text) > 350 or _SKIP.search(text):
+        declared = STANDING.search(text)
+        if (not declared and not turn["prior"].strip()) or len(text) > 700 or _SKIP.search(text):
             continue
         project, uid = turn["project"], turn["id"]
         key = project, re.sub(r"[\W_]+", "", text)
@@ -56,7 +63,7 @@ def detect(turns):
         seen.add(key)
         ids.add(uid)
         topic = _topic(text)
-        redo = bool(_REDO.search(text))
+        redo = bool(_REDO.search(text) or declared)
         if not topic and not redo:
             continue
         for owner, common, members, _ in groups:

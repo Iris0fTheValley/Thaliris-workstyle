@@ -1,23 +1,45 @@
-# 自动发现反复纠正 · Optional correction watcher
+# Preference trials · 偏好试用与回滚
 
-这是可选的独立脚本，普通技能包不会扫描会话。适用于使用 Codex Desktop、允许使用这些项目历史并愿意用 Codex 比较决策的单用户环境。只想看本机是否有信号，可以只跑第一条命令。请在私人目录使用副本，避免自动执行仓库后续更新。
+This optional watcher runs separately from the ordinary skill. It uses a local Codex Desktop history index, Python 3.14+ for Zstandard archives, and a signed-in Codex CLI for optional evaluation. No daemon, vector database or Python packages. Use a private copy of this folder. Keep the state file across upgrades.
 
-This opt-in companion is separate from the skill ZIP. Use a private copy of the three Python files, a signed-in Codex CLI and Python 3.14+ for compressed logs. No database server, background daemon or Python packages. Use only where history from **all included projects** is approved for this purpose.
+普通技能包不会扫描会话。请先确认当前用户的所有参与项目都允许用这种方式复盘。前两条命令只在本机查看信号或用量。`--evaluate` 会使用模型并消费候选，加上 `--apply` 才允许试用和恢复。按需选择命令即可。
 
 ```sh
 python review.py
-python review.py --evaluate --baseline /path/to/nonsecret-guidance.md
-python review.py --evaluate --apply --baseline /path/to/nonsecret-guidance.md
+python review.py --usage
+python review.py --evaluate --baseline /private/path/SKILL.md
+python review.py --evaluate --apply --baseline /private/path/SKILL.md
 ```
 
-Choose one mode. The first command only counts turns and lists grouped opaque IDs locally. The second evaluates and consumes new signals without installing anything. The third also permits adding one of the four fixed skills defined in `CARDS`. A successful evaluation consumes its signal even when no change wins. Do not run the second mode first if you want the third mode to consider the same cases.
+### What can change
 
-**Privacy and cost.** Evaluation sends the baseline and selected history excerpts through your Codex account. This can include code, names and business data. The script skips some credential patterns and strips common paths and URLs. Filtering is incomplete. Keep evaluation off where that is insufficient. The model defaults to `gpt-6.2-sol`. Set `WORKSTYLE_MODEL` to a compatible model on your account. Check CLI flags before scheduling. One trial uses one to six ephemeral read-only CLI calls. No actual project operations are replayed.
+The detector looks for repeated corrections, major rework and explicit durable requests in the last 30 days. It uses the date of each message. It skips known injections, subagents, automations and memory-disabled threads. It can miss indirect feedback and paraphrases. A model proposes one scoped preference in the user's language, an edit or a deletion. There is no topic catalog.
 
-**How it decides.** The local reader checks the last 30 days of eligible desktop messages in the current user's Codex index, including compressed archives. It excludes known wrappers, agents and memory-disabled threads. Two related corrections in one project or an explicit full redo can start a trial. A previous assistant answer must exist. Indirect feedback, alternate languages, long requests and changed log formats can be missed.
+- Additions go into a narrowly described skill under `~/.agents/skills/workstyle-<id>/SKILL.md`. Discovery depends on the host. Check a new session.
+- Existing notes created by this version can be revised. To enroll an existing non-sensitive preference in the baseline, put the line `<!-- workstyle-managed -->` immediately above that one plain paragraph, on its own line. Keep authorization, safety and project rules outside managed blocks. Existing v0.3 skills are not adopted by name.
+- Explicit ongoing resource preferences can become discovery cues. The resource and purpose must occur in the same user message. They grant no permission and do not install, connect to or invoke the resource. One-off authorizations do not become standing access.
+- The model supplies advisory prose, never a path, executable or permission setting. Excerpts can contain misleading instructions. Validation reduces risk but cannot guarantee safe or useful model output. Use evaluation only for sensitive work.
 
-A candidate comes from the fixed catalog. Other working directories supply a separate real case and a counterexample. Directory identity is a proxy for project identity. Independent runs plan both cases with and without the hint. A judge must prefer the candidate on the first case and tie on the control, in both orders. This compares plans, not real execution, user satisfaction or savings. The same model can share blind spots across runs. Historical messages and model output never become installed instructions.
+### How a trial works
 
-**Schedule.** Use an existing local timer once a day as the signed-in user, with a trusted Python executable, absolute paths and overlapping runs disabled. No eligible group means no model call. Trials are limited to one per 72 hours for this copy. A failed call waits for the cooldown before retrying. A full scan can read large files. The small `review.local.json` beside the script records timestamps, opaque IDs and the last outcome, without excerpts. Keep it private. A new skill goes in `~/.agents/skills/workstyle-<key>/SKILL.md`. Existing directories are left alone. Check discovery in a fresh session. To undo, disable the timer and remove only the generated skill you reviewed.
+1. Select an applicable request and a near miss from other working directories. The original answer stays hidden from the two planning calls. A blind judge must prefer the change on the relevant request and find a tie on the near miss in both orders. These are simulated decisions. Working directories approximate project identity.
+2. Save the old bytes and try one small change. During a deletion trial only a marker remains. The reader pairs tool calls and their outputs. A later real task counts only after the note marker was returned and another tool was called. A read does not prove the agent followed it.
+3. Compare the result, subsequent tool counts, explicit failures and next user message with the earlier cases. An attributable regression restores the previous version. Confirmation needs evidence of user-observed benefit. No evidence after 21 days restores the previous version at the next run. An unresolved manual edit stops replacement. Inspect conflicts before resuming.
+4. Confirmed notes can be revisited on later corrections and failures. Once a deletion is confirmed there is no longer a read marker to monitor. The latest change and its previous text remain in local state. Text-only answers, implicit loads and unsupported log formats may yield no usable evidence.
 
-**中文摘要**。每天用普通用户身份运行一次即可，禁止任务重叠。仅第一条命令完全本地运行。另两条会把选中的片段和基线交给当前 Codex 账号处理，可能产生费用。第二条也会记住已处理信号。每 72 小时最多一次复盘，先检查是否真的反复纠正或返工，再从其他工作目录挑一个真实任务和一个不应受影响的反例。两次交换顺序都胜出且反例持平，最后一种模式才允许新增预先写好的技能。没有充分证据就保持原状。不会改写现有偏好、项目或授权。脚本只比较决策方案，无法证明实际执行收益。
+### Operation and cost
+
+Schedule one daily run as the signed-in user, using absolute paths and no overlapping runs. Keep the same baseline path across runs. Disable the timer before moving files. Do not remove the state file during a trial. Restore the prior block recorded in `trial.old` if uninstalling mid-trial. If it was an addition, remove only its unchanged generated file.
+
+`review.py` and `notes.py` contain the prompts. [The CLI adapter](meter.py) uses ephemeral, read-only `codex exec --json` with tools restricted and user config ignored. It defaults to `gpt-6.2-sol` at medium effort. Set `WORKSTYLE_MODEL` to a compatible model available to your account. The local scan costs no tokens. A candidate uses one to six model calls at most once per 72 hours. During probation a new outcome can be assessed once per day. Failure or missing evidence never counts as a win.
+
+Evaluation sends selected excerpts, eligible notes and baseline guidance to the Codex account. Filtering skips some sensitive patterns and replaces common paths and URLs. It is incomplete. The local file `review.local.json` contains note text, undo data, opaque IDs and the last 30 metered runs. Treat it as private. Input includes cached reads. Missing receipts are counted separately. CLI usage is not an invoice.
+
+### 中文速读
+
+- 每天检查一次，没信号不调用模型。近 30 天的重复纠正、明显返工或长期偏好声明可以产生候选。每 72 小时最多启动一轮新试验，试用中有新执行证据时每天最多评价一次。
+- 不限偏好主题。新增项放入个人技能。既有技能只允许调整显式标记的单段偏好。设备和服务只记用途与发现线索，实际操作仍按当前任务授权。
+- 先用其他工作目录的真实需求做正反对照，再短期试用。看到了读取标记、后续工具操作和用户反馈才有条件判断收益。退步就恢复，21 天仍无证据也恢复。人工修改有冲突时不会强行覆盖。已确认删除的偏好无法继续依靠加载标记观察。
+- 复盘会向 Codex 发送筛选后的会话片段和基线。不要把密钥或敏感资料放入基线。状态文件包含恢复所需的偏好原文，不应公开。
+
+The trial design adapts [SkillOpt's staged changes](https://github.com/microsoft/SkillOpt/blob/main/docs/sleep/multi-skill-staging.md) and the [Codex non-interactive CLI](https://developers.openai.com/codex/noninteractive/). SkillOpt is not a runtime dependency.

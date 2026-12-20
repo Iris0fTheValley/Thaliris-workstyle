@@ -100,13 +100,60 @@ class RecentTurnsTests(unittest.TestCase):
         self.add_thread("a", path)
         rows = turns.recent(self.home)
         self.assertEqual(len(rows), 2)
-        self.assertEqual(set(rows[0]), {"id", "project", "thread", "text", "prior", "answer", "time"})
+        self.assertEqual(set(rows[0]), {"id", "project", "thread", "text", "prior", "answer", "time",
+                                        "loaded", "at_load", "actions", "failures", "feedback"})
         self.assertEqual([(row["time"], row["text"], row["prior"], row["answer"]) for row in rows],
                          [(NOW - 40, "真" * 700, "Old answer", "Actual answer"),
                           (NOW - 2, "Next prompt", "Actual answer", "")])
         self.assertEqual(turns.recent(self.home), rows)
         for key in ("id", "project", "thread"):
             self.assertRegex(rows[0][key], r"^[a-f0-9]{64}$")
+
+    def test_tool_evidence_and_followup_stay_with_the_answer(self):
+        marker = "<!-- workstyle-note:0123456789ab -->"
+        call = event(-29, "response_item", type="custom_tool_call", name="exec", call_id="read",
+                     input="Get-Content SKILL.md")
+        shell = json.dumps({"exit_code": 0, "output": "private tool output\r\n" + marker + "\r\n" + marker})
+        output = event(-28, "response_item", type="custom_tool_call_output", call_id="read", output=[
+            {"type": "input_text", "text": "Script completed\nWall time 1 seconds\nOutput:\n"},
+            {"type": "input_text", "text": shell}])
+        path = self.rollout(
+            self.sessions / "tools.jsonl", start(-31, "one"), message(-30, "user", "one", "Check"),
+            call, call, output, output,
+            event(-26, "response_item", type="function_call", call_id="other", turn_id="unrelated"),
+            message(-25, "assistant", "one", "Done", "final_answer"),
+            start(-23, "auto", "automation_heartbeat_scheduled"),
+            message(-22, "user", "auto", "Ignore"), call, output,
+            start(-21, "two"), message(-20, "user", "two", "Retry" * 200), output,
+            start(-12, "three"), message(-11, "user", "three", "Last"),
+        )
+        self.add_thread("tools", path)
+        rows = turns.recent(self.home)
+        self.assertEqual([(r["actions"], r["failures"], r["loaded"], r["feedback"]) for r in rows],
+                         [(1, 0, ["0123456789ab"], "Retry" * 140), (0, 0, [], ""), (0, 0, [], "")])
+        self.assertNotIn("private tool output", str(rows))
+
+    def test_failed_or_quoted_markers_are_not_loads(self):
+        marker = "<!-- workstyle-note:0123456789ab -->"
+        entries = [start(-32, "one"), message(-31, "user", "one", marker)]
+        cases = [
+            ("read", "Exit code: 1\nOutput:\n" + marker),
+            ("read", "Script failed\nOutput:\n" + marker),
+            ("read", json.dumps({"exit_code": 9, "output": marker})),
+            ("read", json.dumps({"isError": True})),
+            ("echo " + marker, marker),
+            ("read", "Script running with cell ID 3\nOutput:\n" + marker),
+            ("read", "    " + marker),
+            ("read", "> " + marker + "\n```\n" + marker + "\n```\n" + marker.upper()),
+            ("read", "Discuss errors: " + marker),
+        ]
+        for i, (arguments, output) in enumerate(cases):
+            entries.extend([event(-30, "response_item", type="function_call", call_id=str(i), arguments=arguments),
+                            event(-29, "response_item", type="function_call_output", call_id=str(i), output=output)])
+        entries.append(message(-28, "assistant", "one", marker, "final_answer"))
+        self.add_thread("quotes", self.rollout(self.sessions / "quotes.jsonl", *entries))
+        row, = turns.recent(self.home)
+        self.assertEqual((row["actions"], row["failures"], row["loaded"]), (len(cases), 4, []))
 
     def test_only_original_eligible_rollouts_from_newest_compatible_index(self):
         with closing(sqlite3.connect(self.home / "state_99.sqlite")) as db, db:
