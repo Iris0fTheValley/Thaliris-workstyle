@@ -48,6 +48,8 @@ python -I skills/workstyle/scripts/workstyle.py --profile examples/studio.json s
 
 ## 怎样知道它值得留下
 
+想让代理主动发现反复纠正或明显返工，可以单独启用[自动复盘脚本](automation/README.md)。默认仅本地筛选，模型对照和启用偏好需要分别开启。
+
 用[同题对照](docs/trials.md)检查该用时有没有用、不该用时有没有打扰、最后结果有没有变好。有用的贡献包括失败样本、不同宿主的触发差异和可复用的本地脚本。只提交合成或已获授权且脱敏的材料。
 
 想调整已有规则时，可以请 `workstyle` [复盘一条偏好](docs/trials.md#复盘一条偏好--review-a-preference)，用你授权的本地案例提出小改动，再用新例和反例检验。

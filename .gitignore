@@ -5,6 +5,7 @@ __pycache__/
 .DS_Store
 profile.json
 *.local.json
+review.local.tmp
 .env
 .env.*
 /private/

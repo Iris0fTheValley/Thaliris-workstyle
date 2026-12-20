@@ -1,5 +1,7 @@
 # Thaliris Workstyle
 
+Optional [correction watcher](automation/README.md) for Codex Desktop. Screen locally, then opt into cross-project decision trials or fixed skill activation.
+
 [中文](README.md) · [Offline profile editor](https://github.com/Iris0fTheValley/Thaliris-workstyle/releases/latest/download/profile.html) · [Skill only](https://github.com/Iris0fTheValley/Thaliris-workstyle/releases/latest/download/workstyle.zip) · MIT
 
 Give an agent the preference that changes its next decision. Start with one recurring annoyance. A single laptop and a single model are enough.
