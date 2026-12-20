@@ -1,0 +1,28 @@
+{
+  "preferences": {
+    "intent": "Separate the audience's goal from possible solutions. Preserve open questions when the brief changes.",
+    "research": "When a mature solution likely exists, look for lightweight tools, infrastructure, techniques or studies to reuse or adapt. Check primary sources and independent practice.",
+    "engineering": "Keep the public API small. Test the smallest fixture that would disprove the proposed fix.",
+    "creative": "Let me see what the audience would actually experience before explaining the idea.",
+    "compute": "Keep the editing laptop responsive. Stage independent batches on an approved worker if versions match. Keep the scene warm for previews.",
+    "operate": "Prefer the target window. Check whether the last action succeeded before repeating it.",
+    "delivery": "Show the result in the intended player. Keep work private until publication is explicitly approved."
+  },
+  "tools": [
+    {
+      "name": "Studio queue (example)",
+      "topics": [
+        "compute"
+      ],
+      "use": "Render independent frames. Reuse the workspace between previews.",
+      "example": "studio-queue status"
+    },
+    {
+      "name": "Audience notebook (example)",
+      "topics": [
+        "creative"
+      ],
+      "use": "Look for recurring confusion in consented, anonymized feedback."
+    }
+  ]
+}

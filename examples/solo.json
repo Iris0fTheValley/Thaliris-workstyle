@@ -1,0 +1,8 @@
+{
+  "preferences": {
+    "compute": "I have one machine. Batch locally, reuse intermediate files, and pause heavy work during live calls.",
+    "engineering": "Prefer the project's existing test runner and small changes to public interfaces.",
+    "delivery": "Leave a patch and a short verification note. I handle releases."
+  },
+  "tools": []
+}
