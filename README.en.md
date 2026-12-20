@@ -39,3 +39,5 @@ Try asking:
 The helper selects hints by topic. It cannot force invocation, schedule jobs, switch models, grant permission or guarantee savings. Selected text can reach your model provider. Keep secrets out. Remove the installed skill directory to uninstall and keep or delete your separate profile as desired.
 
 Use [paired trials](docs/trials.md) to decide whether it helps. Contributions with a reproducible failure, a counterexample and a sanitized fixture are welcome. See [design notes](docs/design.md) and the optional [Thaliris core](https://github.com/Iris0fTheValley/Thaliris).
+
+To revisit an existing rule, ask `workstyle` to [review one preference](docs/trials.md#复盘一条偏好--review-a-preference) using a local episode you authorize. Compare a small proposed edit on a fresh example and a counterexample.

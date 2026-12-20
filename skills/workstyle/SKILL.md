@@ -1,6 +1,6 @@
 ---
 name: workstyle
-description: Use personal preferences when deciding what to reuse, where to run a batch, how to explore creative directions or how to hand off complex work. Also use for setting up or revising these preferences. Skip straightforward edits with a clear method.
+description: Use personal preferences when deciding what to reuse, where to run a batch, how to explore creative directions or how to hand off complex work. Also use for setting up, reviewing or improving these preferences. Skip straightforward edits with a clear method.
 license: MIT
 ---
 
@@ -38,4 +38,4 @@ For a hard choice, use the cheapest observation that could change your mind. Com
 
 For concrete patterns see [delivery and delegation](references/handoff.md) or [creative work and computation](references/production.md) only if relevant. Leave room to improve on earlier methods. Check the result at the user's real entry point.
 
-For profile setup or revision, use [setup](references/setup.md). Never change lasting preferences merely because an experiment worked once.
+For profile setup or direct edits, use [setup](references/setup.md). Open [preference review](references/preference-review.md) only when the user asks to review or improve a recurring work preference.
